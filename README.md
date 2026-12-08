@@ -8,7 +8,7 @@ My personal portfolio site, built as a single-page React app with scroll-snap na
 
 - **Landing** — Headshot, name, tagline, and a 22-skill icon grid
 - **Work Experience** — Robert Half (Summer 2026, present) and Sandia National Laboratories (Summer 2025), each with clickable image slideshows and a lightbox viewer
-- **Projects** — Infinite horizontal carousel (desktop) / vertical stack (mobile) of 4 project cards with lightbox, drag-to-scroll, and swipe hint
+- **Projects** — Drag, swipe, or use the left and right arrows to rotate through the four cards in the 3D carousel. Scroll vertically to move through the page, or click a project image to open its lightbox.
 - **About Me** — Bio, draggable photo stack, and a 3-track music player with waveform visualization
 
 ## Tech Stack

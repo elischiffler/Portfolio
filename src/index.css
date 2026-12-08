@@ -107,7 +107,10 @@ a:hover {
   color: var(--color-tan);
 }
 
-button:not(.sidebar-nav-item):not(.lightbox-close):not(.lightbox-arrow) {
+button:not(.sidebar-nav-item):not(.lightbox-close):not(
+    .lightbox-arrow,
+    .project-arrow
+  ) {
   border-radius: var(--radius-md);
   border: 1.5px solid var(--color-mocha);
   padding: 0.5em 1.2em;
@@ -123,7 +126,10 @@ button:not(.sidebar-nav-item):not(.lightbox-close):not(.lightbox-arrow) {
     color var(--transition-normal);
 }
 
-button:not(.sidebar-nav-item):not(.lightbox-close):not(.lightbox-arrow):hover {
+button:not(.sidebar-nav-item):not(.lightbox-close):not(
+    .lightbox-arrow,
+    .project-arrow
+  ):hover {
   background-color: var(--color-linen);
   border-color: var(--color-tan);
 }

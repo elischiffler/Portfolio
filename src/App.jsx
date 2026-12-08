@@ -13,19 +13,6 @@ function App() {
 
     const sections = Array.from(container.querySelectorAll('.snap-section'));
 
-    // Track whether the projects section is fully in view for horizontal scroll gating
-    let projectsFullyVisible = false;
-    const projectsSection = document.getElementById('section-projects');
-
-    const projectsObserver = new IntersectionObserver(
-      ([entry]) => {
-        projectsFullyVisible = entry.isIntersecting;
-      },
-      { root: container, threshold: 0.9 }
-    );
-
-    if (projectsSection) projectsObserver.observe(projectsSection);
-
     // Track mobile breakpoint reactively via matchMedia
     const mq = window.matchMedia('(max-width: 768px)');
     let isMobile = mq.matches;
@@ -71,45 +58,6 @@ function App() {
 
     sections.forEach((section) => observer.observe(section));
 
-    // Handle horizontal lane scroll on Projects section (only when fully in view)
-    const handleWheel = (e) => {
-      // --- Scroll dampening: cap deltaY so fast scrolls can't skip sections ---
-      const maxDelta = 100; // max pixels per wheel event
-      if (Math.abs(e.deltaY) > maxDelta) {
-        e.preventDefault();
-        const capped = Math.sign(e.deltaY) * maxDelta;
-        container.scrollTop += capped;
-        return;
-      }
-
-      if (!projectsFullyVisible) return;
-
-      const currentSection = sections.find((s) => {
-        const rect = s.getBoundingClientRect();
-        return (
-          rect.top <= window.innerHeight / 2 &&
-          rect.bottom > window.innerHeight / 2
-        );
-      });
-      if (!currentSection) return;
-
-      const lane = currentSection.querySelector('.project-lane');
-      if (lane) {
-        const laneRect = lane.getBoundingClientRect();
-        const isOverLane =
-          e.clientY >= laneRect.top &&
-          e.clientY <= laneRect.bottom &&
-          e.clientX >= laneRect.left &&
-          e.clientX <= laneRect.right;
-
-        if (isOverLane) {
-          e.preventDefault();
-          const direction = e.deltaY > 0 ? 1 : -1;
-          lane.scrollBy({ left: direction * 350, behavior: 'smooth' });
-        }
-      }
-    };
-
     // Sidebar navigation — scroll to section using native smooth scroll
     const handleNavigate = (e) => {
       const targetId = e.detail;
@@ -119,12 +67,9 @@ function App() {
     };
 
     window.addEventListener('navigate-section', handleNavigate);
-    container.addEventListener('wheel', handleWheel, { passive: false });
 
     return () => {
       observer.disconnect();
-      projectsObserver.disconnect();
-      container.removeEventListener('wheel', handleWheel);
       window.removeEventListener('navigate-section', handleNavigate);
       mq.removeEventListener('change', handleMqChange);
     };

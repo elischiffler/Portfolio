@@ -1,4 +1,11 @@
 import { useRef, useEffect, useState, useCallback } from 'react';
+import {
+  animate,
+  motion as Motion,
+  useInView,
+  useMotionValue,
+  useReducedMotion,
+} from 'framer-motion';
 import { createPortal } from 'react-dom';
 import {
   FaExternalLinkAlt,
@@ -7,24 +14,12 @@ import {
   FaChevronLeft,
   FaChevronRight,
   FaTimes,
-  FaMousePointer,
 } from 'react-icons/fa';
+import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import { SiGooglechrome } from 'react-icons/si';
+import { MdSwipe } from 'react-icons/md';
 import Crossfade from '../components/Crossfade/Crossfade';
 import './Projects.css';
-
-function useIsMobile(breakpoint = 768) {
-  const [isMobile, setIsMobile] = useState(
-    () => window.innerWidth <= breakpoint
-  );
-  useEffect(() => {
-    const mq = window.matchMedia(`(max-width: ${breakpoint}px)`);
-    const handler = (e) => setIsMobile(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, [breakpoint]);
-  return isMobile;
-}
 
 const projects = [
   {
@@ -176,54 +171,80 @@ const projects = [
   },
 ];
 const Projects = () => {
-  const laneRef = useRef(null);
-  const [lightbox, setLightbox] = useState(null); // { images, index }
-  const [showSwipeHint, setShowSwipeHint] = useState(false);
-  const swipeHintShown = useRef(false);
-  const isMobile = useIsMobile();
+  const position = useMotionValue(0);
+  const reducedMotion = useReducedMotion();
+  const carouselRef = useRef(null);
+  const hasEnteredView = useInView(carouselRef, { once: true, amount: 0.4 });
+  const [hintDismissed, setHintDismissed] = useState(false);
+  const gesture = useRef(null);
+  const suppressClick = useRef(false);
+  const [pressed, setPressed] = useState(false);
+  const [selected, setSelected] = useState(0);
+  const active =
+    ((selected % projects.length) + projects.length) % projects.length;
+  const [lightbox, setLightbox] = useState(null);
 
-  // Show swipe hint once when section becomes visible (desktop only)
-  useEffect(() => {
-    if (isMobile) return;
-    const section = document.getElementById('section-projects');
-    if (!section) return;
-
-    // Show overlay immediately when section peeks in (10%)
-    const earlyObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !swipeHintShown.current) {
-          swipeHintShown.current = true;
-          setShowSwipeHint('waiting'); // overlay visible, animation not yet
-        }
-      },
-      { threshold: 0.1 }
-    );
-
-    // Start the swipe animation once section is 50% visible
-    const animObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setShowSwipeHint('animating');
-          // Auto-dismiss after 3 seconds
-          setTimeout(() => setShowSwipeHint(false), 3000);
-          animObserver.disconnect();
-        }
-      },
-      { threshold: 0.5 }
-    );
-
-    earlyObserver.observe(section);
-    animObserver.observe(section);
-    return () => {
-      earlyObserver.disconnect();
-      animObserver.disconnect();
+  function startDrag(event) {
+    if (!event.isPrimary || event.button !== 0 || gesture.current) return;
+    setHintDismissed(true);
+    suppressClick.current = false;
+    gesture.current = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      start: position.get(),
+      stride: Math.min(360, event.currentTarget.clientWidth * 0.65),
+      dragging: false,
     };
-  }, [isMobile]);
+    // Keep a simple click targeted at the original link or image.
+    event.target.setPointerCapture(event.pointerId);
+    setPressed(true);
+  }
 
-  // Dismiss swipe hint on any lane interaction
-  const dismissSwipeHint = useCallback(() => {
-    if (showSwipeHint) setShowSwipeHint(false);
-  }, [showSwipeHint]);
+  function moveDrag(event) {
+    const drag = gesture.current;
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    if (!drag.dragging) {
+      if (Math.abs(dx) < 6 || Math.abs(dx) <= Math.abs(event.clientY - drag.y))
+        return;
+      position.stop();
+      drag.start = position.get();
+      drag.dragging = true;
+      suppressClick.current = true;
+    }
+    position.set(drag.start - dx / drag.stride);
+  }
+
+  function endDrag(event) {
+    const drag = gesture.current;
+    if (drag?.id !== event.pointerId) return;
+    gesture.current = null;
+    setPressed(false);
+    if (!drag.dragging) return;
+    const current = position.get();
+    const projection =
+      event.type === 'pointerup'
+        ? Math.max(-0.35, Math.min(0.35, position.getVelocity() * 0.12))
+        : 0;
+    rotateTo(Math.round(current + projection));
+  }
+
+  function stepProject(direction) {
+    setHintDismissed(true);
+    rotateTo(selected + direction);
+  }
+
+  function rotateTo(target) {
+    setSelected(target);
+    if (reducedMotion) position.set(target);
+    else
+      animate(position, target, {
+        type: 'spring',
+        stiffness: 320,
+        damping: 34,
+      });
+  }
 
   const openLightbox = useCallback((images, index = 0) => {
     setLightbox({ images, index });
@@ -259,156 +280,78 @@ const Projects = () => {
     return () => window.removeEventListener('keydown', handleKey);
   }, [lightbox, closeLightbox, lightboxPrev, lightboxNext]);
 
-  // Infinite loop: when we scroll near a cloned boundary, jump seamlessly
-  useEffect(() => {
-    if (isMobile) return; // No infinite loop or drag on mobile
-    const lane = laneRef.current;
-    if (!lane) return;
-
-    const cardCount = projects.length;
-    const getCardWidth = () => {
-      const cards = lane.querySelectorAll('.project-card');
-      if (!cards.length) return 0;
-      const style = getComputedStyle(lane);
-      const gap = parseFloat(style.gap) || 24;
-      return cards[0].offsetWidth + gap;
-    };
-
-    // Start at the first real card (after the cloned tail set)
-    lane.scrollLeft = getCardWidth() * cardCount;
-
-    const handleScroll = () => {
-      const cardWidth = getCardWidth();
-      const setWidth = cardWidth * cardCount;
-      const scrollLeft = lane.scrollLeft;
-
-      if (scrollLeft >= setWidth * 2) {
-        lane.scrollLeft = scrollLeft - setWidth;
-      }
-      if (scrollLeft < setWidth * 0.1) {
-        lane.scrollLeft = scrollLeft + setWidth;
-      }
-    };
-
-    // Drag-to-scroll
-    let isDragging = false;
-    let hasDragged = false;
-    let startX = 0;
-    let scrollStart = 0;
-
-    const onMouseDown = (e) => {
-      // Don't initiate drag on links/buttons
-      if (e.target.closest('a, button')) return;
-      isDragging = true;
-      hasDragged = false;
-      startX = e.pageX;
-      scrollStart = lane.scrollLeft;
-      lane.style.cursor = 'grabbing';
-      lane.style.scrollSnapType = 'none';
-      lane.style.scrollBehavior = 'auto';
-      e.preventDefault();
-    };
-
-    const onMouseMove = (e) => {
-      if (!isDragging) return;
-      const dx = e.pageX - startX;
-      if (Math.abs(dx) > 5) hasDragged = true;
-      lane.scrollLeft = scrollStart - dx;
-    };
-
-    const onMouseUp = () => {
-      if (!isDragging) return;
-      isDragging = false;
-      lane.style.cursor = '';
-      lane.style.scrollBehavior = 'smooth';
-      lane.style.scrollSnapType = '';
-      setTimeout(() => {
-        lane.style.scrollBehavior = '';
-      }, 400);
-    };
-
-    // Expose hasDragged check for lightbox click
-    lane._hasDragged = () => hasDragged;
-
-    lane.addEventListener('scroll', handleScroll);
-    lane.addEventListener('mousedown', onMouseDown);
-    window.addEventListener('mousemove', onMouseMove);
-    window.addEventListener('mouseup', onMouseUp);
-
-    return () => {
-      lane.removeEventListener('scroll', handleScroll);
-      lane.removeEventListener('mousedown', onMouseDown);
-      window.removeEventListener('mousemove', onMouseMove);
-      window.removeEventListener('mouseup', onMouseUp);
-    };
-  }, [isMobile]);
-
-  const handleArrowClick = () => {
-    window.dispatchEvent(
-      new CustomEvent('navigate-section', { detail: 'section-about' })
-    );
-  };
-
-  // Render cards helper
-  const renderCards = (list, keyPrefix) =>
-    list.map((project, i) => (
-      <div key={`${keyPrefix}-${i}`} className="project-card">
-        <div
-          className="project-crossfade-wrapper"
-          role="button"
-          tabIndex={0}
-          aria-label={`View ${project.title} images`}
-          onClick={() => {
-            if (laneRef.current?._hasDragged && laneRef.current._hasDragged())
-              return;
+  const cards = projects.map((project, i) => (
+    <article
+      key={project.title}
+      className="project-card"
+      style={{ '--slot': i }}
+      inert={i !== active}
+      data-current={i === active}
+    >
+      <div
+        className="project-crossfade-wrapper"
+        role="button"
+        tabIndex={0}
+        aria-label={`View ${project.title} images`}
+        onClick={() => openLightbox(project.images)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
             openLightbox(project.images);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              if (laneRef.current?._hasDragged && laneRef.current._hasDragged())
-                return;
-              openLightbox(project.images);
-            }
-          }}
-        >
-          <Crossfade
-            images={project.images}
-            interval={3500}
-            className="project-crossfade"
-          />
-        </div>
+          }
+        }}
+      >
+        <Crossfade
+          images={project.images}
+          interval={3500}
+          className="project-crossfade"
+        />
+        {i === active && hasEnteredView && !hintDismissed && (
+          <span
+            className="project-drag-hint"
+            aria-hidden="true"
+            onAnimationEnd={(event) => {
+              if (event.target === event.currentTarget) setHintDismissed(true);
+            }}
+          >
+            <MdSwipe />
+          </span>
+        )}
+      </div>
 
-        <div className="project-body">
-          <h3 className="project-title">{project.title}</h3>
-          <p className="project-description">{project.description}</p>
+      <div className="project-body">
+        <h3 className="project-title">{project.title}</h3>
+        <p className="project-description">{project.description}</p>
 
-          {project.login && (
-            <div className="dummy-login">
-              <strong>Try it:</strong> {project.login.email} &nbsp;/&nbsp;{' '}
-              {project.login.password}
-            </div>
-          )}
-
-          <p className="project-tech">{project.tech}</p>
-
-          <div className="project-links">
-            {project.links.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="project-link-button"
-              >
-                {link.icon}
-                {link.label}
-              </a>
-            ))}
+        {project.login && (
+          <div className="dummy-login">
+            <strong>Try it:</strong> {project.login.email} &nbsp;/&nbsp;{' '}
+            {project.login.password}
           </div>
+        )}
+
+        <p className="project-tech">{project.tech}</p>
+
+        <div className="project-links">
+          {project.links.map((link) => (
+            <a
+              key={link.label}
+              href={link.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="project-link-button"
+            >
+              {link.icon}
+              {link.label}
+            </a>
+          ))}
+          <span className="project-number" aria-label={`Project ${i + 1}`}>
+            {String(i + 1).padStart(2, '0')}
+          </span>
         </div>
       </div>
-    ));
+    </article>
+  ));
 
   return (
     <div className="projects">
@@ -420,66 +363,51 @@ const Projects = () => {
         <div className="page-header-line" />
       </div>
 
-      <div className="project-lane-wrapper">
-        <div
-          className="project-lane"
-          ref={laneRef}
-          onScroll={dismissSwipeHint}
-          onMouseDown={dismissSwipeHint}
-          onTouchStart={dismissSwipeHint}
-        >
-          {!isMobile && renderCards(projects, 'clone-before')}
-          {renderCards(projects, 'real')}
-          {!isMobile && renderCards(projects, 'clone-after')}
-        </div>
-
-        {/* Swipe hint overlay — desktop only */}
-        {!isMobile && showSwipeHint && (
-          <div
-            className={`swipe-hint${showSwipeHint === 'animating' ? ' swipe-hint--animating' : ''}`}
-            aria-hidden="true"
-          >
-            {showSwipeHint === 'animating' && (
-              <>
-                <FaMousePointer className="swipe-hint-icon" />
-                <span className="swipe-hint-text">
-                  {'ontouchstart' in window
-                    ? 'Swipe to explore'
-                    : 'Drag to explore'}
-                </span>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div
-        className="projects-nav-hint"
-        role="button"
-        tabIndex={0}
-        aria-label="Scroll to next section"
-        onClick={handleArrowClick}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            handleArrowClick();
+      <Motion.div
+        ref={carouselRef}
+        id="project-carousel"
+        className="project-carousel"
+        role="region"
+        aria-label="Projects"
+        aria-roledescription="carousel"
+        data-pressed={pressed}
+        style={{
+          '--position': position,
+          '--step': `${360 / projects.length}deg`,
+        }}
+        onPointerDown={startDrag}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={endDrag}
+        onDragStartCapture={(event) => event.preventDefault()}
+        onClickCapture={(event) => {
+          if (suppressClick.current && event.detail !== 0) {
+            event.preventDefault();
+            event.stopPropagation();
           }
         }}
       >
-        <svg
-          className="projects-nav-arrow"
-          width="32"
-          height="32"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <polyline points="6 9 12 15 18 9" />
-        </svg>
-      </div>
+        {cards}
+      </Motion.div>
+      <button
+        type="button"
+        className="project-arrow project-previous"
+        aria-label="Previous project"
+        aria-controls="project-carousel"
+        onClick={() => stepProject(-1)}
+      >
+        <FiChevronLeft aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="project-arrow project-next"
+        aria-label="Next project"
+        aria-controls="project-carousel"
+        onClick={() => stepProject(1)}
+      >
+        <FiChevronRight aria-hidden="true" />
+      </button>
 
       {/* Lightbox overlay */}
       {lightbox &&
