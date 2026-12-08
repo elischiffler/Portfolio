@@ -15,9 +15,9 @@ const workEntries = [
     subtitle: 'Software Engineering Intern · Part-time',
     date: 'Summer 2026 · Present',
     description:
-      'Built an employee verification portal for Robert Half and Protiviti with dynamic brand switching, i18n, Microsoft Entra ID auth, and responsive HTML/CSS, shipped through Azure DevOps CI/CD to AWS Lightsail. Completed an Azure AI Foundry inquiry chatbot with two-way data validation between the chatbot and a server, and optimized Salesforce to store and display collected lead data. Now building a GEO (Generative Engine Optimization) application to track prompt data and calculate AI visibility, share of voice (SOV), rank, and citation rate to identify how a website can improve its representation in AI answers. OpenAI, Claude, Gemini, and Perplexity integrations are in progress.',
+      'Built Pulse, which integrates with ChatGPT to track brand visibility and now saves Robert Half $120,000 a year. Developed a multilingual employee verification portal with Microsoft Entra ID, now in use company-wide at both Robert Half and Protiviti. Connected an Azure AI Foundry chatbot to Salesforce to validate inquiries and capture leads.',
     skills:
-      'Azure AI Foundry · LLM Agents · Prompt Engineering · GEO · Salesforce · Node.js · AWS Lightsail · Azure DevOps · Microsoft Entra ID · Drupal · HTML/CSS · CI/CD · Jest',
+      'ChatGPT · Node.js · Microsoft Entra ID · Azure AI Foundry · Salesforce · Azure DevOps',
     images: [
       {
         src: '/images/work/ProtivitiHome.png',

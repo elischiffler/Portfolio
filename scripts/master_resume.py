@@ -53,11 +53,9 @@ WORK_EXPERIENCE = [
         "title": "Software Engineering Intern, Part-time (Remote)",
         "dates": "Summer 2026 \u2013 Present",
         "bullets": [
-            "Completed an Azure AI Foundry inquiry chatbot with two-way data validation between the chatbot and a server, and integrated collected lead data with Salesforce.",
-            "Building a GEO application to track prompt data and calculate AI visibility, share of voice (SOV), rank, and citation rate to identify website representation opportunities; OpenAI, Claude, Gemini, and Perplexity integrations are in progress.",
-            "Built an employee verification portal serving Robert Half and Protiviti with dynamic brand switching and full internationalization support.",
-            "Implemented Microsoft Entra ID authentication with custom role-based access control for secure enterprise user management.",
-            "Delivered an end-to-end CI/CD pipeline in Azure DevOps, deploying Jest-tested, single-responsibility Node.js applications to AWS Lightsail.",
+            "Built Pulse, which integrates with ChatGPT to track brand visibility and now saves Robert Half $120,000 a year.",
+            "Developed a multilingual employee verification portal now used company-wide at Robert Half and Protiviti, with role-based access through Microsoft Entra ID.",
+            "Integrated an Azure AI Foundry chatbot with Salesforce to validate inquiries and capture lead data.",
         ],
     },
     {
